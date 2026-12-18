@@ -1,0 +1,95 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Body Rush: Christmas Edition</title>
+<meta name="claude:search" content="Body Rush Christmas is a playable event game. A Santa-hatted elf runs down a snowy village road at night while you dodge snowmen, jump snow drifts, duck under garlands and collect gifts, stars, magnets and snow-globe shields. Combo multipliers, a Jingle Boost, music, pause, star ratings and a local top-scores board. Play with arrow keys or swipes, or with a webcam by leaning, jumping, ducking and raising both hands. Similar to an endless runner such as Subway Surfers, in a Christmas theme.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;700;800;900&display=swap">
+<link rel="stylesheet" href="css/style.css"></head><body>
+
+<div class="wrap">
+  <div class="top">
+    <div class="brand"><h1>Body Rush</h1><span class="sub">Christmas Edition</span></div>
+    <div class="tools">
+      <button class="ib" id="bMusic" aria-pressed="true" aria-label="Music" title="Music (M)">
+        <svg class="on" viewBox="0 0 24 24" fill="currentColor"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.5l12-2.5v12.5a3 3 0 1 1-2-2.83V7.4l-8 1.67z"/></svg>
+        <svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18V5.5l10-2v10"/><circle cx="6" cy="18" r="3"/><path d="M3 3l18 18"/></svg>
+      </button>
+      <button class="ib" id="bSfx" aria-pressed="true" aria-label="Sound effects" title="Sound effects">
+        <svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+        <svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>
+      </button>
+      <button class="ib" id="bPause" aria-label="Pause" title="Pause (P)">
+        <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="frame"><div class="stage" id="stage">
+    <canvas id="cv" width="960" height="1280" aria-label="Body Rush game"></canvas>
+    <canvas id="fx" width="960" height="1280" aria-hidden="true"></canvas>
+    <video id="vid" playsinline muted></video>
+
+    <div class="ov" id="menu"><div class="card">
+      <span class="chip">Christmas Edition</span>
+      <h2 class="title">Body Rush</h2>
+      <p>Help the elf deliver gifts through the village. Dodge snowmen, jump drifts, duck garlands. 60 seconds, 3 hearts.</p>
+      <div class="legend">
+        <div><svg viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="12" rx="2" fill="#e0283f"/><rect x="3" y="7" width="18" height="4" rx="1.5" fill="#ff5a6e"/><rect x="11" y="7" width="2.4" height="14" fill="#ffd34d"/><ellipse cx="9.5" cy="5.5" rx="2.6" ry="1.8" fill="#ffd34d"/><ellipse cx="14.5" cy="5.5" rx="2.6" ry="1.8" fill="#ffd34d"/></svg><b>Gift</b>+10</div>
+        <div><svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z" fill="#ffd84a" stroke="#fff6b0"/></svg><b>Star</b>+50</div>
+        <div><svg viewBox="0 0 24 24" fill="none" stroke-width="4.5"><path d="M6 15V10a6 6 0 0 1 12 0v5" stroke="#e0283f"/><path d="M6 15v4M18 15v4" stroke="#dfe8f5"/></svg><b>Magnet</b>pulls gifts</div>
+        <div><svg viewBox="0 0 24 24"><circle cx="12" cy="10" r="8" fill="#8fd0ff" fill-opacity=".55" stroke="#fff" stroke-opacity=".7"/><path d="M12 5l3.5 7h-7z" fill="#2fbf6e"/><rect x="6" y="17" width="12" height="5" rx="1.5" fill="#ffc83d"/></svg><b>Shield</b>blocks a hit</div>
+      </div>
+      <input type="text" id="pname" maxlength="14" placeholder="Your elf name" aria-label="Your name" autocomplete="off">
+      <div class="seg" role="group" aria-label="Controls">
+        <button id="mKey" aria-pressed="true">Keys and swipe</button>
+        <button id="mCam" aria-pressed="false">Camera</button>
+      </div>
+      <div class="cambox" id="camBox" hidden>
+        <canvas id="pv" width="320" height="240" aria-label="Camera preview with body tracking" hidden></canvas>
+        <ol class="steps" id="camSteps">
+          <li>Press <b>Allow camera</b>, then choose <b>Allow</b> in your browser's pop-up.</li>
+          <li>Stand 1.5 to 2 metres back so your head, shoulders and hands are in view.</li>
+          <li>Good, even light helps tracking.</li>
+        </ol>
+        <button class="allow" id="allowCam">Allow camera</button>
+      </div>
+      <div class="status" id="status" role="status"></div>
+      <button class="cta" id="start">Start run</button>
+      <h3>Top elves</h3>
+      <ol class="board" id="boardMenu"></ol>
+    </div></div>
+
+    <div class="ov" id="pause" hidden><div class="card">
+      <span class="chip">Paused</span>
+      <h2 class="title" style="font-size:44px">Catch your breath</h2>
+      <button class="cta" id="resume">Resume</button>
+      <div class="row"><button class="ghost" id="restart">Restart</button><button class="ghost" id="pMenu">Menu</button></div>
+    </div></div>
+
+    <div class="ov" id="over" hidden><div class="card">
+      <span class="chip" id="overTag">Round over</span>
+      <h2 class="title" id="overTitle" style="font-size:42px">Great run!</h2>
+      <div class="stars" id="stars" aria-label="Rating"><span>★</span><span>★</span><span>★</span></div>
+      <div class="big" id="finalScore">0</div>
+      <div class="stats">
+        <div><b id="stGifts">0</b><span>Gifts</span></div>
+        <div><b id="stCombo">0</b><span>Best combo</span></div>
+        <div><b id="stDist">0</b><span>Metres</span></div>
+      </div>
+      <p id="finalNote"></p>
+      <ol class="board" id="boardOver"></ol>
+      <div class="row"><button class="cta" id="again">Play again</button><button class="ghost" id="toMenu">Menu</button></div>
+    </div></div>
+  </div></div>
+
+  <div class="pad" id="pad">
+    <button data-a="left" aria-label="Left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Left</button>
+    <button data-a="right" aria-label="Right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>Right</button>
+    <button data-a="jump" aria-label="Jump"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg>Jump</button>
+    <button data-a="duck" aria-label="Duck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg>Duck</button>
+    <button data-a="boost" class="gold" aria-label="Boost"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z"/></svg>Boost</button>
+  </div>
+  <div class="hint"><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> move · <kbd>↑</kbd>/<kbd>Space</kbd> jump · <kbd>↓</kbd>/<kbd>S</kbd> duck · <kbd>B</kbd> boost · <kbd>P</kbd> pause · <kbd>M</kbd> music<br>Camera: lean to switch lanes, jump, crouch, raise both hands to boost.</div>
+</div>
+
+<script src="js/game.js"></script>
+</body></html>
