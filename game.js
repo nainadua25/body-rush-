@@ -280,7 +280,7 @@ async function initCamera(){
   if(camBlockedByFrame())throw new Error('frame');
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('nocam');
   st.textContent='Waiting for camera permission. Choose Allow in the browser pop-up.';
-  try{cam.stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},facingMode:'user'},audio:false})}
+  try{cam.stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:320},height:{ideal:240},facingMode:'user'},audio:false})}
   catch(e){if(e&&e.name==='OverconstrainedError'){cam.stream=await navigator.mediaDevices.getUserMedia({video:true,audio:false})}else throw e}
   cam.vid.srcObject=cam.stream;await cam.vid.play();
   st.textContent='Camera on. Loading body tracking (first time takes a few seconds)...';
