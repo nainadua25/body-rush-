@@ -542,7 +542,24 @@ function drawPlayer(tm){
     ctx.strokeStyle='rgba(255,220,120,.9)';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(0,-u*.47*sq,u*.62,0,7);ctx.stroke()}
   ctx.rotate((g.lane-g.laneVis)*-.25);
   ctx.save();ctx.scale(1,sq);
-  // scarf tail
+    // PREMIUM 8-FRAME ELF ANIMATION
+   if (elfReady && ELF.complete && ELF.naturalWidth > 0) {
+     var frame = (state === 'play' && g.phase === 'run' && !reduce)
+       ? Math.floor(tm * 12) % 8 : 0;
+
+     var col = frame % 4;
+     var row = Math.floor(frame / 4);
+
+     ctx.drawImage(
+       ELF,
+       col * ELF_CW, row * ELF_CH,
+       ELF_CW, ELF_CH,
+       -u * 0.52, -u * 1.42,
+       u * 1.04, u * 1.5
+     );
+
+   } else {
+     // Original elf drawing (fallback)
   var sw=Math.sin(tm*10)*u*.05;
   ctx.fillStyle='#1f9a55';ctx.beginPath();ctx.moveTo(u*.08,-u*.6);ctx.quadraticCurveTo(u*.3,-u*.62+sw,u*.42,-u*.5+sw*1.5);ctx.lineTo(u*.36,-u*.44+sw);ctx.quadraticCurveTo(u*.24,-u*.53,u*.06,-u*.54);ctx.closePath();ctx.fill();
   // legs + curly shoes
@@ -602,6 +619,7 @@ function drawPlayer(tm){
   var bounce=Math.sin(tm*14)*u*.02*(run?1:0);
   ctx.fillStyle='#d7263d';ctx.beginPath();ctx.moveTo(-u*.21,-u*.86);ctx.quadraticCurveTo(-u*.05,-u*1.2,u*.24,-u*1.04+bounce);ctx.lineTo(u*.21,-u*.86);ctx.closePath();ctx.fill();
   ctx.fillStyle='#fff';rr(-u*.24,-u*.92,u*.48,u*.09,u*.04);ctx.fill();ctx.beginPath();ctx.arc(u*.24,-u*1.04+bounce,u*.065,0,7);ctx.fill();
+   }   
   ctx.restore();
   if(g.shield>0){var sg=ctx.createRadialGradient(-u*.15,-u*.7,u*.05,0,-u*.5,u*.66);sg.addColorStop(0,'rgba(220,245,255,.05)');sg.addColorStop(.8,'rgba(150,210,255,.16)');sg.addColorStop(1,'rgba(200,235,255,.55)');
     ctx.fillStyle=sg;ctx.beginPath();ctx.arc(0,-u*.5,u*.66,0,7);ctx.fill();
