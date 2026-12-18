@@ -1,6 +1,11 @@
 (function(){
 'use strict';
 var W=480,H=640,HOR=185,BOT=612,PZ=0.88,PS=PZ*PZ;
+var ELF = new Image(), elfReady = false;
+ELF.onload = function(){ elfReady = true; };
+ELF.src = 'elf.webp';
+var ELF_CW = 384, ELF_CH = 576, ELF_FOOT = 20;
+var runPhase = 0;
 var $=function(id){return document.getElementById(id)};
 var cv=$('cv'),ctx=cv.getContext('2d');ctx.setTransform(2,0,0,2,0,0);
 var fx=$('fx'),fctx=fx.getContext('2d');fctx.setTransform(2,0,0,2,0,0);
