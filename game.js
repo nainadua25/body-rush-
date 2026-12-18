@@ -559,18 +559,41 @@ function drawPlayer(tm){
   ctx.save();ctx.translate(u*.27,-u*.55);ctx.rotate(-.45*run);ctx.fillRect(-u*.04,0,u*.1,u*.24);ctx.fillStyle='#1f9a55';ctx.beginPath();ctx.arc(u*.01,u*.27,u*.065,0,7);ctx.fill();ctx.restore();
   // scarf wrap
   ctx.fillStyle='#1f9a55';rr(-u*.17,-u*.64,u*.34,u*.07,u*.03);ctx.fill();ctx.fillStyle='#e0283f';ctx.fillRect(-u*.08,-u*.64,u*.04,u*.07);ctx.fillRect(u*.04,-u*.64,u*.04,u*.07);
-  // ears + head
-  ctx.fillStyle='#f5c49c';
-  ctx.beginPath();ctx.moveTo(-u*.18,-u*.8);ctx.lineTo(-u*.32,-u*.9);ctx.lineTo(-u*.18,-u*.72);ctx.closePath();ctx.fill();
-  ctx.beginPath();ctx.moveTo(u*.18,-u*.8);ctx.lineTo(u*.32,-u*.9);ctx.lineTo(u*.18,-u*.72);ctx.closePath();ctx.fill();
-  var hg=ctx.createRadialGradient(-u*.06,-u*.82,u*.02,0,-u*.76,u*.21);hg.addColorStop(0,'#ffe2c6');hg.addColorStop(1,'#f2bd92');
-  ctx.fillStyle=hg;ctx.beginPath();ctx.arc(0,-u*.76,u*.2,0,7);ctx.fill();
-  ctx.fillStyle='rgba(255,110,120,.45)';ctx.beginPath();ctx.arc(-u*.11,-u*.71,u*.04,0,7);ctx.arc(u*.11,-u*.71,u*.04,0,7);ctx.fill();
-  ctx.fillStyle='#1b1b24';ctx.beginPath();ctx.arc(-u*.07,-u*.79,u*.024,0,7);ctx.arc(u*.07,-u*.79,u*.024,0,7);ctx.fill();
-  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(-u*.062,-u*.797,u*.008,0,7);ctx.arc(u*.078,-u*.797,u*.008,0,7);ctx.fill();
-  ctx.fillStyle='#e87b7b';ctx.beginPath();ctx.arc(0,-u*.74,u*.028,0,7);ctx.fill();
-  ctx.strokeStyle='#7a2a2a';ctx.lineWidth=Math.max(1,u*.015);ctx.lineCap='round';ctx.beginPath();ctx.arc(0,-u*.7,u*.05,.25,Math.PI-.25);ctx.stroke();
-  // hat
+     // back of head: elf faces down the road
+   ctx.fillStyle='#f5c49c';
+
+   // pointed elf ears
+   ctx.beginPath();
+   ctx.moveTo(-u*.18,-u*.8);
+   ctx.lineTo(-u*.31,-u*.88);
+   ctx.lineTo(-u*.18,-u*.69);
+   ctx.closePath();
+   ctx.fill();
+
+   ctx.beginPath();
+   ctx.moveTo(u*.18,-u*.8);
+   ctx.lineTo(u*.31,-u*.88);
+   ctx.lineTo(u*.18,-u*.69);
+   ctx.closePath();
+   ctx.fill();
+
+   // back of head and hair
+   ctx.fillStyle='#6b351f';
+   ctx.beginPath();
+   ctx.ellipse(0,-u*.76,u*.2,u*.21,0,0,Math.PI*2);
+   ctx.fill();
+
+   // hair shape
+   ctx.fillStyle='#7a3b20';
+   ctx.beginPath();
+   ctx.moveTo(-u*.19,-u*.79);
+   ctx.quadraticCurveTo(-u*.17,-u*.98,0,-u*.97);
+   ctx.quadraticCurveTo(u*.17,-u*.98,u*.19,-u*.79);
+   ctx.quadraticCurveTo(u*.18,-u*.66,0,-u*.63);
+   ctx.quadraticCurveTo(-u*.18,-u*.66,-u*.19,-u*.79);
+   ctx.closePath();
+   ctx.fill();
+  //hat
   var bounce=Math.sin(tm*14)*u*.02*(run?1:0);
   ctx.fillStyle='#d7263d';ctx.beginPath();ctx.moveTo(-u*.21,-u*.86);ctx.quadraticCurveTo(-u*.05,-u*1.2,u*.24,-u*1.04+bounce);ctx.lineTo(u*.21,-u*.86);ctx.closePath();ctx.fill();
   ctx.fillStyle='#fff';rr(-u*.24,-u*.92,u*.48,u*.09,u*.04);ctx.fill();ctx.beginPath();ctx.arc(u*.24,-u*1.04+bounce,u*.065,0,7);ctx.fill();
