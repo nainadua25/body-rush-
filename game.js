@@ -1,5 +1,22 @@
 (function(){
 'use strict';
+  // Load premium Christmas elf sprite sheet
+var ELF = new Image();
+var elfReady = false;
+
+ELF.onload = function() {
+  elfReady = true;
+  console.log('Premium elf loaded!');
+};
+
+ELF.onerror = function() {
+  console.error('Could not load elf.webp');
+};
+
+ELF.src = 'elf.webp';
+
+var ELF_CW = 384;
+var ELF_CH = 576;
 var W=480,H=640,HOR=185,BOT=612,PZ=0.88,PS=PZ*PZ;
 var ELF = new Image(), elfReady = false;
 ELF.onload = function(){ elfReady = true; };
