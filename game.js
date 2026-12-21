@@ -24,7 +24,32 @@ ELF.src = 'elf.webp';
 var W=480,H=640,HOR=395,BOT=640,PZ=0.88,PS=PZ*PZ;
 // Road geometry measured from bg_village.webp (480x640 game units):
 // the cobbled road converges on (200,334) and is visible from y=395 (the bridge arch) down.
-var ROAD_VX=200,ROAD_VY=334,ROAD_LANE=.6;
+var ROAD_VX=200,ROAD_VY=334,ROAD_K=.83,ROAD_D=.082;
+// ---------- route of painted scenes ----------
+// Road measured in each painting (480x640 units): vanishing point (vx,vy), half-width slope k,
+// centre drift d, and hor = where the road first becomes visible (objects appear there).
+var SCENES=[
+  {f:'bg/village.webp',vx:200,vy:334,k:.83,d:.082,hor:395},
+  {f:'bg/street.webp', vx:222,vy:320,k:.9, d:0,   hor:345},
+  {f:'bg/toys.webp',   vx:250,vy:280,k:.8, d:-.03,hor:310},
+  {f:'bg/market.webp', vx:228,vy:240,k:.66,d:0,   hor:300},
+  {f:'bg/church.webp', vx:228,vy:245,k:.66,d:0,   hor:300},
+  {f:'bg/bridge.webp', vx:240,vy:230,k:.68,d:0,   hor:265},
+  {f:'bg/lake.webp',   vx:218,vy:240,k:.55,d:0,   hor:290},
+  {f:'bg/forest.webp', vx:240,vy:255,k:.87,d:0,   hor:285},
+  {f:'bg/castle.webp', vx:235,vy:265,k:.85,d:0,   hor:290},
+  {f:'bg/gate.webp',   vx:225,vy:270,k:1,  d:0,   hor:300}
+];
+SCENES.forEach(function(sc,i){sc.img=new Image();sc.ok=false;
+  sc.img.onload=function(){sc.ok=true;if(i===0)ENV_READY=true};
+  sc.img.onerror=function(){sc.ok=false;console.error('Scene failed to load: '+sc.f)};
+  sc.img.src=sc.f});
+var SEG_M=75;           // metres spent in each scene
+var SCENE_FADE=.2;      // last 20% of a scene cross-fades into the next
+var LANE_PX=125,SIZE_PX=125; // lane spacing and size unit at the runner's depth: same in every scene
+function setRoad(a,b,t){ // blend road geometry of scenes a and b
+  ROAD_VX=a.vx+(b.vx-a.vx)*t;ROAD_VY=a.vy+(b.vy-a.vy)*t;ROAD_K=a.k+(b.k-a.k)*t;ROAD_D=a.d+(b.d-a.d)*t;HOR=a.hor+(b.hor-a.hor)*t}
+setRoad(SCENES[0],SCENES[0],0);
 var ELF_CW = 384, ELF_CH = 576, ELF_FOOT = 20;
 // PREMIUM CHRISTMAS BACKGROUND
 var ENV_SCENE = new Image();
@@ -40,7 +65,7 @@ ENV_SCENE.onerror = function() {
   console.error('Premium background failed to load');
 };
 
-ENV_SCENE.src = 'bg_village.webp'; // compressed copy of the hf_20261221_063917_… village PNG
+// Scenes load from bg/ (see SCENES above).
 
 var $=function(id){return document.getElementById(id)};
 var cv=$('cv'),ctx=cv.getContext('2d');ctx.setTransform(2,0,0,2,0,0);
@@ -115,10 +140,12 @@ function buzz(ms){try{if(navigator.vibrate)navigator.vibrate(ms)}catch(e){}}
 /* ---------- world helpers ---------- */
 function sOf(z){return z*z}
 function yAt(s){return HOR+(BOT-HOR)*s}
-function roadC(y){return ROAD_VX+(y-ROAD_VY)*.082}      // road centre line at screen height y
-function roadHW(y){return Math.max(8,(y-ROAD_VY)*.83)}   // road half-width at screen height y
-function xAt(l,s){var y=yAt(s);return roadC(y)+(l-1)*roadHW(y)*ROAD_LANE}
-function uAt(s){return roadHW(yAt(s))*.6}              // size unit, scales with the painted road
+function roadC(y){return ROAD_VX+(y-ROAD_VY)*ROAD_D}     // road centre line at screen height y
+function roadHW(y){return Math.max(4,(y-ROAD_VY)*ROAD_K)} // road half-width at screen height y
+function persp(s){return roadHW(yAt(s))/roadHW(yAt(PS))} // 1 at the runner, smaller further away
+function laneW(){return Math.min(LANE_PX,roadHW(yAt(PS))*.6)} // narrower lanes on narrow roads (lake causeway)
+function xAt(l,s){var y=yAt(s);return roadC(y)+(l-1)*laneW()*persp(s)}
+function uAt(s){return SIZE_PX*persp(s)}                 // size unit, scales with the painted road
 var snow=[];for(var i=0;i<110;i++)snow.push({x:Math.random()*W,y:Math.random()*H,r:.8+Math.random()*2.4,v:18+Math.random()*55,d:Math.random()*6});
 function propKind(){var r=Math.random();return r<.48?'tree':r<.76?'lamp':'house'}
 var props=[];for(var t=0;t<18;t++)props.push({z:(t%9)/9,side:t<9?-1:1,k:Math.random(),kind:propKind()});
@@ -432,31 +459,22 @@ function drawSleigh(tm){
   ctx.beginPath();ctx.moveTo(18,-3);ctx.lineTo(30,-1);ctx.stroke();
   ctx.restore();
 }
-// The painted road surface flows toward the player: two copies of the road area are
-// zoomed out of the vanishing point and cross-faded, giving endless forward motion
-// while the sky and houses stay still. Drawn at half resolution for speed.
-var roadLayer=null,roadLayerCtx=null,roadMask=null,roadPhase=0;
-function makeRoadMask(){
-  var c=document.createElement('canvas');c.width=W;c.height=H;var m=c.getContext('2d');
-  var top=HOR-6,g=m.createLinearGradient(0,top,0,top+70);
-  g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,1)');
-  m.fillStyle=g;try{m.filter='blur(10px)'}catch(e){}
-  m.beginPath();m.moveTo(roadC(top)-roadHW(top)*1.7,top);m.lineTo(roadC(top)+roadHW(top)*1.7,top);
-  m.lineTo(W+40,H+20);m.lineTo(-40,H+20);m.closePath();m.fill();
-  return c;
-}
-function drawRoadMotion(){
-  if(!roadLayer){roadLayer=document.createElement('canvas');roadLayer.width=W;roadLayer.height=H;
-    roadLayerCtx=roadLayer.getContext('2d');roadMask=makeRoadMask()}
-  var L=roadLayerCtx;L.globalCompositeOperation='source-over';L.clearRect(0,0,W,H);
-  for(var k=0;k<2;k++){
-    var p=(roadPhase+k*.5)%1,sc=1+p*.24;
-    L.globalAlpha=Math.sin(Math.PI*p);
-    L.drawImage(ENV_SCENE,ROAD_VX-ROAD_VX*sc,ROAD_VY-ROAD_VY*sc,W*sc,H*sc);
-  }
-  L.globalAlpha=1;L.globalCompositeOperation='destination-in';L.drawImage(roadMask,0,0);
-  L.globalCompositeOperation='source-over';
-  ctx.drawImage(roadLayer,0,0,W,H);
+// Travel through the route: within a scene the camera pushes forward toward that
+// scene's vanishing point (lines through it stay put, so lanes stay on the road);
+// near the end the next scene fades in and the road geometry blends across.
+function sceneAt(i){i=((i%SCENES.length)+SCENES.length)%SCENES.length;var t=0;
+  while(!SCENES[i].ok&&t<SCENES.length){i=(i+1)%SCENES.length;t++}return SCENES[i]}
+function drawZoomed(sc,z,alpha){
+  if(alpha<=0)return;ctx.globalAlpha=alpha;
+  ctx.drawImage(sc.img,sc.vx-sc.vx*z,sc.vy-sc.vy*z,W*z,H*z);ctx.globalAlpha=1}
+function drawScenes(){
+  var d=G&&state!=='menu'?G.dist:0,seg=d/SEG_M,i=Math.floor(seg),p=seg-i;
+  var a=sceneAt(i),b=sceneAt(i+1);
+  var zA=reduce?1:1+.2*p;
+  var f=p<1-SCENE_FADE?0:(p-(1-SCENE_FADE))/SCENE_FADE;f=f*f*(3-2*f);
+  drawZoomed(a,zA,1);
+  if(f>0&&b!==a)drawZoomed(b,1,f); // next scene starts at its own framing, so there is no jump
+  setRoad(a,b===a?a:b,f);
 }
 function drawRoadFlow(off){
   // Moving snow-bright road markers: they grow toward the player and
@@ -842,11 +860,9 @@ function render(dt,tm){
   ctx.translate(shake,shake);
   // Keep the Christmas village background unchanged and align the game
   // objects to the road's lower vanishing point.
-  if(ENV_READY && ENV_SCENE.complete && ENV_SCENE.naturalWidth>0){
-    ctx.drawImage(ENV_SCENE,0,0,W,H);
+  if(ENV_READY){
     var running=G&&state==='play'&&G.phase==='run';
-    if(running&&!reduce)roadPhase=(roadPhase+dt*G.speed*(G.boost>0?1.55:1)*.75)%1;
-    if(!reduce)drawRoadMotion();
+    drawScenes();
     if(running)drawRoadFlow(G.off);
   }else{
     drawSky(tm);
