@@ -22,7 +22,6 @@ ELF.onerror = function() {
 ELF.src = 'elf.webp';
 
 var W=480,H=640,HOR=360,BOT=640,PZ=0.88,PS=PZ*PZ;
-ELF.src = 'elf.webp';
 var ELF_CW = 384, ELF_CH = 576, ELF_FOOT = 20;
 // PREMIUM CHRISTMAS BACKGROUND
 var ENV_SCENE = new Image();
@@ -128,7 +127,7 @@ function newGame(){
 }
 function startRound(){
   ensureAudio();
-  G=newGame();conf.length=0;
+  G=newGame();conf.length=0;runPhase=0;
   $('menu').hidden=true;$('over').hidden=true;$('pause').hidden=true;
   state='play';
   G.phase=(mode==='cam'&&cam.ok)?'calib':'count';
@@ -201,6 +200,7 @@ function update(dt){
   var mult=g.boost>0?1.55:1;
   g.speed=Math.min(.85,.42+(60-g.t)*.0075);
   var sp=g.speed*mult;
+  runPhase+=dt*(10+(sp-.42)*14);
   g.t-=dt;g.off+=sp*dt;g.dist+=sp*dt*40;g.score+=dt*6*(g.boost>0?2:1);
   g.boost=Math.max(0,g.boost-dt);g.inv=Math.max(0,g.inv-dt);g.shake=Math.max(0,g.shake-dt);g.duck=Math.max(0,g.duck-dt);
   g.magnet=Math.max(0,g.magnet-dt);g.flash=Math.max(0,g.flash-dt*1.8);
@@ -262,24 +262,32 @@ function resumeGame(){if(state!=='pause')return;state='play';$('pause').hidden=t
 function toMenu(){state='menu';G=null;conf.length=0;musicStop();$('over').hidden=true;$('pause').hidden=true;$('menu').hidden=false;renderBoard($('boardMenu'))}
 
 /* ---------- camera ---------- */
-var cam={ok:false,busy:false,stream:null,lm:null,cur:null,pts:null,last:0,vid:$('vid')};
+var cam={ok:false,busy:false,stream:null,lm:null,cur:null,pts:null,last:0,lastDetect:0,jumpActive:false,vid:$('vid')};
 function camControl(dt){
   var g=G,c=cam.cur;if(!c||!g.base)return;
   var b=g.base,sw=Math.max(.05,b.sw);
   var dx=(c.dx-b.dx)/sw;
-  var l=dx<-.28?0:dx>.28?2:1; if(l!==g.lane){g.lane=l}
+  // Hysteresis stops tiny tracking changes from flicking between lanes.
+  var l=g.lane;
+  if(l===1){if(dx<-.34)l=0;else if(dx>.34)l=2;}
+  else if(l===0&&dx>-.18)l=1;
+  else if(l===2&&dx<.18)l=1;
+  if(l!==g.lane)g.lane=l;
   var rel=(c.y-b.y)/sw;
-  if(rel<-.30&&g.jt<0)act('jump');
+  // Trigger one jump per upward movement, not repeatedly while held high.
+  if(rel<-.30&&!cam.jumpActive&&g.jt<0)act('jump');
+  cam.jumpActive=rel<-.12;
   if(rel>.38)g.duck=Math.max(g.duck,.2);
   if(c.hands){g.handsHold+=dt;if(g.handsHold>.35)act('boost')}else g.handsHold=0;
 }
 function camStep(){
   if(!cam.ok||!cam.lm)return;
   var v=cam.vid;
-  if(v.readyState>=2&&v.currentTime!==cam.last){
-    cam.last=v.currentTime;
+  var stamp=performance.now();
+  if(v.readyState>=2&&v.currentTime!==cam.last&&stamp-cam.lastDetect>=33){
+    cam.last=v.currentTime;cam.lastDetect=stamp;
     try{
-      var r=cam.lm.detectForVideo(v,performance.now());
+      var r=cam.lm.detectForVideo(v,stamp);
       var p=r&&r.landmarks&&r.landmarks[0];
       if(p){
         var sw=Math.abs(p[11].x-p[12].x),my=(p[11].y+p[12].y)/2,mx=(p[11].x+p[12].x)/2;
@@ -354,7 +362,7 @@ function drawPreview(){
   }else{c.fillStyle='rgba(6,10,36,.7)';c.fillRect(0,h-26,w,26);c.fillStyle='#ff9aa8';c.font='800 13px '+UI;c.textAlign='center';c.fillText('No body seen. Step back into view.',w/2,h-8)}
 }
 function stopCamera(){
-  cam.ok=false;cam.lm=null;cam.cur=null;cam.pts=null;
+  cam.ok=false;cam.lm=null;cam.cur=null;cam.pts=null;cam.jumpActive=false;cam.last=0;cam.lastDetect=0;
   var pv=$('pv');if(pv){pv.hidden=true;$('camSteps').hidden=false;$('allowCam').hidden=false}
   if(cam.stream){cam.stream.getTracks().forEach(function(t){t.stop()});cam.stream=null}
 }
@@ -607,19 +615,20 @@ function drawPlayer(tm){
   ctx.save();ctx.scale(1,sq);
     // PREMIUM 8-FRAME ELF ANIMATION
    if (elfReady && ELF.complete && ELF.naturalWidth > 0) {
-     var frame = (state === 'play' && g.phase === 'run' && !reduce)
-       ? Math.floor(tm * 12) % 8 : 0;
+     var frame = g.jt >= 0 ? 3 :
+       (state === 'play' && g.phase === 'run' && !reduce ? Math.floor(runPhase) % 8 : 0);
 
      var col = frame % 4;
      var row = Math.floor(frame / 4);
 
      // Keep the sprite inside its lane and anchor its feet to the road.
      var elfW=u*.72, elfH=u*1.08;
+     var elfTop=-elfH*(1-ELF_FOOT/ELF_CH);
      ctx.drawImage(
        ELF,
        col * ELF_CW, row * ELF_CH,
        ELF_CW, ELF_CH,
-       -elfW/2, -elfH,
+       -elfW/2, elfTop,
        elfW, elfH
      );
 
@@ -788,13 +797,30 @@ function render(dt,tm){
     drawSky(tm);
     drawGround(G?G.off:tm*.1);
   }
-  if(G){
-    var items=G.obs.filter(function(o){return !o.done;}).slice().sort(function(a,b){return a.z-b.z;});
-    // Correct depth order: distant items behind the runner, near items in front.
-    items.forEach(function(o){if(o.z<PZ)drawObj(o,tm);});
-    if(state==='play'||state==='pause')drawPlayer(tm);
-    items.forEach(function(o){if(o.z>=PZ)drawObj(o,tm);});
-  }
+  // Scroll roadside scenery over the supplied Christmas background so the
+  // world continues moving instead of leaving the player on a static image.
+  var running=G&&state==='play'&&G.phase==='run';
+  var pv=(running?G.speed*(G.boost>0?1.55:1):.08)*dt*.5;
+  props.forEach(function(p){
+    p.z+=pv;
+    if(p.z>=1){p.z-=1;p.kind=propKind();p.k=Math.random();}
+  });
+  var sceneItems=[];
+  props.forEach(function(p){sceneItems.push({z:p.z,prop:p});});
+  if(G)G.obs.forEach(function(o){
+    if(o.z>0&&!o.done)sceneItems.push({z:o.z,o:o});
+  });
+  if(G&&(state==='play'||state==='pause'))sceneItems.push({z:PZ,player:true});
+  sceneItems.sort(function(a,b){return a.z-b.z;});
+  sceneItems.forEach(function(it){
+    if(it.prop){
+      var p=it.prop,s=sOf(p.z);
+      if(p.kind==='tree')drawTree(xAt(p.side<0?-1.7-p.k*.6:3.7+p.k*.6,s),yAt(s),s*(150+p.k*70),tm,p.k);
+      else if(p.kind==='lamp')drawLamp(xAt(p.side<0?-1.05:3.05,s),yAt(s),s*170,tm);
+      else drawHouse(xAt(p.side<0?-2.5-p.k*.4:4.5+p.k*.4,s),yAt(s),s*200,tm,p.k);
+    }else if(it.o)drawObj(it.o,tm);
+    else if(it.player)drawPlayer(tm);
+  });
   fog();
   if(G&&G.boost>0&&state==='play')drawSpeed(tm);
   drawParts(dt);
