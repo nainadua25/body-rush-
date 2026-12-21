@@ -1,8 +1,13 @@
 (function(){
 'use strict';
-  // Load premium Christmas elf sprite sheet
+// PREMIUM ELF SPRITE
 var ELF = new Image();
 var elfReady = false;
+
+var ELF_CW = 384;
+var ELF_CH = 576;
+var ELF_FOOT = 20;
+var runPhase = 0;
 
 ELF.onload = function() {
   elfReady = true;
@@ -10,26 +15,22 @@ ELF.onload = function() {
 };
 
 ELF.onerror = function() {
+  elfReady = false;
   console.error('Could not load elf.webp');
 };
 
 ELF.src = 'elf.webp';
 
-var ELF_CW = 384;
-var ELF_CH = 576;
 var W=480,H=640,HOR=185,BOT=612,PZ=0.88,PS=PZ*PZ;
-var ELF = new Image(), elfReady = false;
-ELF.onload = function(){ elfReady = true; };
 ELF.src = 'elf.webp';
 var ELF_CW = 384, ELF_CH = 576, ELF_FOOT = 20;
-var runPhase = 0;
-// PREMIUM 3D CHRISTMAS BACKGROUND
+// PREMIUM CHRISTMAS BACKGROUND
 var ENV_SCENE = new Image();
 var ENV_READY = false;
 
 ENV_SCENE.onload = function() {
   ENV_READY = true;
-  console.log('Premium village background loaded!');
+  console.log('Premium Christmas background loaded!');
 };
 
 ENV_SCENE.onerror = function() {
@@ -38,43 +39,6 @@ ENV_SCENE.onerror = function() {
 };
 
 ENV_SCENE.src = 'hf_20261221_063917_e7c3165faaf526a55969f4dfe7b107d9fd21445ebae19d09629498cec3e1e0b2_b46c5692-3728-4155-9e68-7b6b0b17b406.png';
-// PREMIUM 3D CHRISTMAS BACKGROUND
-var ENV_SCENE = new Image();
-var ENV_READY = false;
-
-ENV_SCENE.onload = function() {
-  ENV_READY = true;
-  console.log('Premium village background loaded!');
-};
-
-ENV_SCENE.onerror = function() {
-  ENV_READY = false;
-  console.error('Premium background failed to load');
-};
-
-ENV_SCENE.src = 'hf_20261221_063917_e7c3165faaf526a55969f4dfe7b107d9fd21445ebae19d09629498cec3e1e0b2_b46c5692-3728-4155-9e68-7b6b0b17b406.png';
-// PREMIUM CHRISTMAS ENVIRONMENT
-var ENV_SCENE = new Image();
-var ENV_READY = false;
-
-ENV_SCENE.onload = function() {
-  ENV_READY = true;
-  console.log('Christmas environment loaded!');
-};
-
-ENV_SCENE.onerror = function() {
-  console.error('Environment image failed to load');
-};
-
-ENV_SCENE.src = 'hf_20261221_063917_e7c3165faaf526a55969f4dfe7b107d9fd21445ebae19d09629498cec3e1e0b2_b46c5692-3728-4155-9e68-7b6b0b17b406.png';
-// PREMIUM CHRISTMAS ENVIRONMENT
-var ENV_SCENE = new Image();
-var ENV_READY = false;
-
-ENV_SCENE.onload = function() {
-  ENV_READY = true;
-  console.log('Christmas environment loaded!');
-};
 
 ENV_SCENE.onerror = function() {
   console.error('Environment image failed to load');
@@ -105,7 +69,6 @@ function renderBoard(el,hl){
     var s=document.createElement('b');s.textContent=r.score;
     li.appendChild(k);li.appendChild(a);li.appendChild(s);el.appendChild(li)});
 }
-
 /* ---------- audio ---------- */
 var sfxGain=null,musGain=null;
 function ensureAudio(){
@@ -122,7 +85,9 @@ function tone(f,when,dur,type,vol,dest){
   o.type=type||'sine';o.frequency.value=f;
   g.gain.setValueAtTime(0,when);g.gain.linearRampToValueAtTime(vol,when+.012);g.gain.exponentialRampToValueAtTime(.0001,when+dur);
   o.connect(g);g.connect(dest);o.start(when);o.stop(when+dur+.02);
-}
+} 
+  Delete <script src="js/game.js"></script>
+  Keep <script src="game.js"></script>
 function beep(f,d,type,vol){
   if(!settings.sfx||!audio)return;
   try{tone(f,audio.currentTime,d,type,vol||.05,sfxGain)}catch(e){}
@@ -791,28 +756,31 @@ function render(dt,tm){
 
   ctx.drawImage(
     ENV_SCENE,
-    (W - bgW) / 2,
-    (H - bgH) / 2,
-    bgW,
-    bgH
-  );
-} else {
-  drawSky(tm);
-  drawGround(G ? G.off : tm * .1);
-}
-  var running=G&&state==='play'&&G.phase==='run';
-  var pv=(running?G.speed*(G.boost>0?1.55:1):.08)*dt*.5;
-  props.forEach(function(p){var nz=p.z+pv;if(nz>=1){nz-=1;p.kind=propKind();p.k=Math.random()}p.z=nz});
-  var items=[];
-  if(!ENV_READY)props.forEach(function(p){items.push({z:p.z,prop:p})});
-  if(G)G.obs.forEach(function(o){if(o.z>0&&!(o.done&&o.type!=='mound'&&o.type!=='garland'&&o.type!=='snowman'))items.push({z:o.z,o:o})});
-  if(G)items.push({z:PZ,player:true});
-  items.sort(function(a,b){return a.z-b.z});
-  items.forEach(function(it){
-    if(it.prop){var p=it.prop,s=sOf(p.z);
-      if(p.kind==='tree')drawTree(xAt(p.side<0?-1.7-p.k*.6:3.7+p.k*.6,s),yAt(s),s*(150+p.k*70),tm,p.k);
-      else if(p.kind==='lamp')drawLamp(xAt(p.side<0?-1.05:3.05,s),yAt(s),s*170,tm);
-      else drawHouse(xAt(p.side<0?-2.5-p.k*.4:4.5+p.k*.4,s),yAt(s),s*200,tm,p.k)}
+ function render(dt,tm){
+  var shake=(G&&G.shake>0&&!reduce)?(Math.random()-.5)*8:0;
+  ctx.save();
+  ctx.translate(shake,shake);
+
+  if (ENV_READY && ENV_SCENE.complete && ENV_SCENE.naturalWidth > 0) {
+    var bgScale = Math.max(
+      W / ENV_SCENE.naturalWidth,
+      H / ENV_SCENE.naturalHeight
+    );
+
+    var bgW = ENV_SCENE.naturalWidth * bgScale;
+    var bgH = ENV_SCENE.naturalHeight * bgScale;
+
+    ctx.drawImage(
+      ENV_SCENE,
+      (W-bgW)/2,
+      (H-bgH)/2,
+      bgW,
+      bgH
+    );
+  } else {
+    ctx.fillStyle = '#10213b';
+    ctx.fillRect(0,0,W,H);
+  }
     else if(it.o)drawObj(it.o,tm);
     else if(it.player)drawPlayer(tm);
   });
