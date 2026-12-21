@@ -21,7 +21,7 @@ ELF.onerror = function() {
 
 ELF.src = 'elf.webp';
 
-var W=480,H=640,HOR=315,BOT=680,PZ=0.88,PS=PZ*PZ;
+var W=480,H=640,HOR=360,BOT=640,PZ=0.88,PS=PZ*PZ;
 ELF.src = 'elf.webp';
 var ELF_CW = 384, ELF_CH = 576, ELF_FOOT = 20;
 // PREMIUM CHRISTMAS BACKGROUND
@@ -113,7 +113,7 @@ function buzz(ms){try{if(navigator.vibrate)navigator.vibrate(ms)}catch(e){}}
 /* ---------- world helpers ---------- */
 function sOf(z){return z*z}
 function yAt(s){return HOR+(BOT-HOR)*s}
-function xAt(l,s){return W/2+(l-1)*(W*0.30)*s}
+function xAt(l,s){return W/2+(l-1)*(W*0.25)*s}
 var snow=[];for(var i=0;i<110;i++)snow.push({x:Math.random()*W,y:Math.random()*H,r:.8+Math.random()*2.4,v:18+Math.random()*55,d:Math.random()*6});
 function propKind(){var r=Math.random();return r<.48?'tree':r<.76?'lamp':'house'}
 var props=[];for(var t=0;t<18;t++)props.push({z:(t%9)/9,side:t<9?-1:1,k:Math.random(),kind:propKind()});
@@ -407,6 +407,36 @@ function drawSleigh(tm){
   ctx.beginPath();ctx.moveTo(-10,5);ctx.quadraticCurveTo(6,8,24,4);ctx.stroke();
   ctx.beginPath();ctx.arc(2,-10,4,0,7);ctx.fill();ctx.fillRect(6,-12,6,5);
   ctx.beginPath();ctx.moveTo(18,-3);ctx.lineTo(30,-1);ctx.stroke();
+  ctx.restore();
+}
+function drawRoadFlow(off){
+  // Moving snow-bright road markers: they grow toward the player and
+  // travel from the village vanishing point toward the bottom of the screen.
+  ctx.save();
+  for(var i=0;i<13;i++){
+    var z=((i+off*7)%13)/13;
+    var s0=.04+z*.91,s1=Math.min(1,s0+.018+.025*z);
+    var y0=yAt(s0),y1=yAt(s1);
+    [.5,1.5].forEach(function(laneEdge){
+      var x0=xAt(laneEdge,s0),x1=xAt(laneEdge,s1);
+      var w0=.65+s0*1.15,w1=.65+s1*1.15;
+      ctx.fillStyle='rgba(235,247,255,'+(0.10+z*.20)+')';
+      ctx.beginPath();
+      ctx.moveTo(x0-w0,y0);ctx.lineTo(x0+w0,y0);
+      ctx.lineTo(x1+w1,y1);ctx.lineTo(x1-w1,y1);
+      ctx.closePath();ctx.fill();
+    });
+  }
+  // Subtle moving snow streaks on the near road surface add forward motion.
+  for(var k=0;k<22;k++){
+    var p=(k/22+off*1.8)%1;
+    var yy=HOR+Math.pow(p,1.65)*(H-HOR);
+    var xx=W/2+Math.sin(k*19.17)*(.12*W*p);
+    var len=2+p*12;
+    ctx.strokeStyle='rgba(255,255,255,'+(0.10+p*.22)+')';
+    ctx.lineWidth=.6+p*1.1;
+    ctx.beginPath();ctx.moveTo(xx-len*.5,yy);ctx.lineTo(xx+len*.5,yy+len*.22);ctx.stroke();
+  }
   ctx.restore();
 }
 function drawGround(off){
@@ -745,9 +775,15 @@ function render(dt,tm){
   // objects to the road's lower vanishing point.
   if(ENV_READY && ENV_SCENE.complete && ENV_SCENE.naturalWidth>0){
     var bgScale=Math.max(W/ENV_SCENE.naturalWidth,H/ENV_SCENE.naturalHeight);
-    var bgW=ENV_SCENE.naturalWidth*bgScale;
-    var bgH=ENV_SCENE.naturalHeight*bgScale;
-    ctx.drawImage(ENV_SCENE,(W-bgW)/2,(H-bgH)/2,bgW,bgH);
+    // Gentle forward camera push toward the road's vanishing point.
+    // The sky and village remain recognisable while the whole scene gains depth.
+    var travel=G&&state==='play'?Math.min(1,G.dist/2400):0;
+    var cameraScale=1+travel*.055;
+    var bgW=ENV_SCENE.naturalWidth*bgScale*cameraScale;
+    var bgH=ENV_SCENE.naturalHeight*bgScale*cameraScale;
+    var horizonX=W*.5,horizonY=HOR;
+    ctx.drawImage(ENV_SCENE,horizonX-bgW*.5,horizonY-bgH*(horizonY/H),bgW,bgH);
+    if(G&&state==='play'&&G.phase==='run')drawRoadFlow(G.off);
   }else{
     drawSky(tm);
     drawGround(G?G.off:tm*.1);
