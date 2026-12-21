@@ -722,7 +722,26 @@ function drawCamPip(){
 function render(dt,tm){
   var shake=(G&&G.shake>0&&!reduce)?(Math.random()-.5)*8:0;
   ctx.save();ctx.translate(shake,shake);
-  drawSky(tm);drawGround(G?G.off:tm*.1);
+  if (ENV_READY && ENV_SCENE.complete && ENV_SCENE.naturalWidth > 0) {
+  var bgScale = Math.max(
+    W / ENV_SCENE.naturalWidth,
+    H / ENV_SCENE.naturalHeight
+  );
+
+  var bgW = ENV_SCENE.naturalWidth * bgScale;
+  var bgH = ENV_SCENE.naturalHeight * bgScale;
+
+  ctx.drawImage(
+    ENV_SCENE,
+    (W - bgW) / 2,
+    (H - bgH) / 2,
+    bgW,
+    bgH
+  );
+} else {
+  drawSky(tm);
+  drawGround(G ? G.off : tm * .1);
+}
   var running=G&&state==='play'&&G.phase==='run';
   var pv=(running?G.speed*(G.boost>0?1.55:1):.08)*dt*.5;
   props.forEach(function(p){var nz=p.z+pv;if(nz>=1){nz-=1;p.kind=propKind();p.k=Math.random()}p.z=nz});
