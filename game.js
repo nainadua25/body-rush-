@@ -53,6 +53,20 @@ ENV_SCENE.onerror = function() {
 };
 
 ENV_SCENE.src = 'hf_20261221_063917_e7c3165faaf526a55969f4dfe7b107d9fd21445ebae19d09629498cec3e1e0b2_b46c5692-3728-4155-9e68-7b6b0b17b406.png';
+// PREMIUM CHRISTMAS ENVIRONMENT
+var ENV_SCENE = new Image();
+var ENV_READY = false;
+
+ENV_SCENE.onload = function() {
+  ENV_READY = true;
+  console.log('Christmas environment loaded!');
+};
+
+ENV_SCENE.onerror = function() {
+  console.error('Environment image failed to load');
+};
+
+ENV_SCENE.src = 'hf_20261221_063917_e7c3165faaf526a55969f4dfe7b107d9fd21445ebae19d09629498cec3e1e0b2_b46c5692-3728-4155-9e68-7b6b0b17b406.png';
 var $=function(id){return document.getElementById(id)};
 var cv=$('cv'),ctx=cv.getContext('2d');ctx.setTransform(2,0,0,2,0,0);
 var fx=$('fx'),fctx=fx.getContext('2d');fctx.setTransform(2,0,0,2,0,0);
