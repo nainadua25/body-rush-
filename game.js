@@ -177,7 +177,8 @@ function act(a){
 function bigPop(text,color){G.pops.push({text:text,color:color,t:0,x:W/2,y:HOR+90,size:32,big:true})}
 function smallPop(text,color){var p=ppos();G.pops.push({text:text,color:color,t:0,x:p.x,y:p.y-30,size:18,big:false})}
 function flash(c,a){if(reduce)return;G.flashC=c;G.flash=Math.max(G.flash,a)}
-function ppos(){var s=PS,u=uAt(s)*1.05,jy=G.jt>=0?Math.sin(Math.PI*G.jt/.72)*.9:0;return {x:xAt(G.laneVis,s),y:yAt(s)-u*.5-jy*u*.9}}
+function ppos(){if(W3()){var rp=window.World3D.runner(G.dist,G.laneVis),jj=G.jt>=0?Math.sin(Math.PI*G.jt/.72)*.9:0;return {x:rp.x,y:rp.y-rp.u*.5-jj*rp.u*.9}}
+  var s=PS,u=uAt(s)*1.05,jy=G.jt>=0?Math.sin(Math.PI*G.jt/.72)*.9:0;return {x:xAt(G.laneVis,s),y:yAt(s)-u*.5-jy*u*.9}}
 function burst(x,y,cols,n,spd,grav){
   if(!G)return;n=reduce?Math.ceil(n/3):n;
   for(var i=0;i<n;i++){var a=Math.random()*Math.PI*2,v=(.35+Math.random()*.65)*(spd||120);
@@ -187,14 +188,16 @@ function burst(x,y,cols,n,spd,grav){
 var TYPES=['mound','snowman','garland','mound','snowman','garland'];
 function item(lane,z,type){return {type:type,lane:lane,laneF:lane,z:z,done:false}}
 function pickBonus(){var r=Math.random();return r<.06?'magnet':r<.11?'shield':r<.23?'star':'gift'}
+function W3(){return !!(window.World3D&&window.World3D.ready)} // 3D route world (world3d.js) is running
+function spawnZ(){return W3()?-.8:0} // in 3D, things appear further down the road (about 67 m ahead)
 function spawnRow(){
   var r=Math.random(),lanes=[0,1,2];
-  if(r<.28){var ln=Math.floor(Math.random()*3);for(var k=0;k<4;k++)G.obs.push(item(ln,-k*.07,'gift'));return}
+  if(r<.28){var ln=Math.floor(Math.random()*3);for(var k=0;k<4;k++)G.obs.push(item(ln,spawnZ()-k*.07,'gift'));return}
   var type=TYPES[Math.floor(Math.random()*TYPES.length)];
   var free=Math.floor(Math.random()*3); // always one lane clear of this hazard
   lanes.forEach(function(l){
-    if(l===free){if(Math.random()<.62)G.obs.push(item(l,0,pickBonus()));return}
-    if(type==='snowman'||Math.random()<.55)G.obs.push(item(l,0,type));
+    if(l===free){if(Math.random()<.62)G.obs.push(item(l,spawnZ(),pickBonus()));return}
+    if(type==='snowman'||Math.random()<.55)G.obs.push(item(l,spawnZ(),type));
   });
 }
 function collect(o){
@@ -661,6 +664,7 @@ function drawObj(o,tm){
 /* ---------- player ---------- */
 function drawPlayer(tm){
   var g=G,s=PS,y=yAt(s),x=xAt(g.laneVis,s),u=uAt(s)*1.05;
+  if(W3()){var rp=window.World3D.runner(g.dist,g.laneVis);x=rp.x;y=rp.y;u=rp.u}
   var jy=g.jt>=0?Math.sin(Math.PI*g.jt/.72)*.9:0,ducking=g.duck>0&&jy<.05;
   var blink=g.inv>0&&g.boost<=0&&Math.floor(tm*16)%2;
   ctx.fillStyle='rgba(10,25,70,.35)';ctx.beginPath();ctx.ellipse(x,y,u*.3*(1-jy*.3),u*.07,0,0,7);ctx.fill();
@@ -860,7 +864,13 @@ function render(dt,tm){
   ctx.translate(shake,shake);
   // Keep the Christmas village background unchanged and align the game
   // objects to the road's lower vanishing point.
-  if(ENV_READY){
+  var w3=W3();
+  if(w3){
+    // 3D route: the world canvas underneath draws road, scenery, obstacles and pickups
+    ctx.clearRect(-20,-20,W+40,H+40);
+    var wr=window.World3D.frame({dt:dt,tm:tm,hasGame:!!(G&&state!=='menu'),dist:G?G.dist:0,obs:G?G.obs:null,PZ:PZ,shake:!!(G&&G.shake>0&&!reduce)});
+    if(wr.themeChanged&&G&&state==='play')bigPop(wr.themeName,'#bfe6ff');
+  }else if(ENV_READY){
     var running=G&&state==='play'&&G.phase==='run';
     drawScenes();
     if(running)drawRoadFlow(G.off);
@@ -871,11 +881,11 @@ function render(dt,tm){
   if(G){
     var items=G.obs.filter(function(o){return !o.done;}).slice().sort(function(a,b){return a.z-b.z;});
     // Correct depth order: distant items behind the runner, near items in front.
-    items.forEach(function(o){if(o.z<PZ)drawObj(o,tm);});
+    if(!w3)items.forEach(function(o){if(o.z<PZ)drawObj(o,tm);});
     if(state==='play'||state==='pause')drawPlayer(tm);
-    items.forEach(function(o){if(o.z>=PZ)drawObj(o,tm);});
+    if(!w3)items.forEach(function(o){if(o.z>=PZ)drawObj(o,tm);});
   }
-  fog();
+  if(!w3)fog();
   if(G&&G.boost>0&&state==='play')drawSpeed(tm);
   drawParts(dt);
   drawSnow(dt);
@@ -936,7 +946,7 @@ function loop(now){
   if(running&&settings.music&&!mus.playing)musicStart();
   if((!running||!settings.music)&&mus.playing)musicStop();
   musicTick();
-  render(state==='pause'?0:dt,tm);
+  try{render(state==='pause'?0:dt,tm)}catch(e){try{ctx.restore()}catch(_){};if(!loop.warned){loop.warned=1;console.error(e)}}
   drawFx(dt);
   requestAnimationFrame(loop);
 }
