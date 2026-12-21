@@ -804,7 +804,7 @@ function render(dt,tm){
   var pv=(running?G.speed*(G.boost>0?1.55:1):.08)*dt*.5;
   props.forEach(function(p){var nz=p.z+pv;if(nz>=1){nz-=1;p.kind=propKind();p.k=Math.random()}p.z=nz});
   var items=[];
-  props.forEach(function(p){items.push({z:p.z,prop:p})});
+  if(!ENV_READY)props.forEach(function(p){items.push({z:p.z,prop:p})});
   if(G)G.obs.forEach(function(o){if(o.z>0&&!(o.done&&o.type!=='mound'&&o.type!=='garland'&&o.type!=='snowman'))items.push({z:o.z,o:o})});
   if(G)items.push({z:PZ,player:true});
   items.sort(function(a,b){return a.z-b.z});
