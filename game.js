@@ -21,7 +21,7 @@ ELF.onerror = function() {
 
 ELF.src = 'elf.webp';
 
-var W=480,H=640,HOR=185,BOT=612,PZ=0.88,PS=PZ*PZ;
+var W=480,H=640,HOR=315,BOT=680,PZ=0.88,PS=PZ*PZ;
 ELF.src = 'elf.webp';
 var ELF_CW = 384, ELF_CH = 576, ELF_FOOT = 20;
 // PREMIUM CHRISTMAS BACKGROUND
@@ -516,7 +516,7 @@ function itemGlobe(u,tm){
 }
 function drawObj(o,tm){
   var s=sOf(Math.max(0,o.z));if(s<=.002)return;
-  var x=xAt(o.laneF,s),y=yAt(s),u=s*170;
+  var x=xAt(o.laneF,s),y=yAt(s),u=s*145;
   ctx.save();ctx.translate(x,y);
   if(o.type==='snowman'){
     ctx.fillStyle='rgba(20,40,90,.28)';ctx.beginPath();ctx.ellipse(0,0,u*.36,u*.08,0,0,7);ctx.fill();
@@ -583,12 +583,14 @@ function drawPlayer(tm){
      var col = frame % 4;
      var row = Math.floor(frame / 4);
 
+     // Keep the sprite inside its lane and anchor its feet to the road.
+     var elfW=u*.72, elfH=u*1.08;
      ctx.drawImage(
        ELF,
        col * ELF_CW, row * ELF_CH,
        ELF_CW, ELF_CH,
-       -u * 0.52, -u * 1.42,
-       u * 1.04, u * 1.5
+       -elfW/2, -elfH,
+       elfW, elfH
      );
 
    } else {
@@ -739,8 +741,8 @@ function render(dt,tm){
   var shake=(G&&G.shake>0&&!reduce)?(Math.random()-.5)*8:0;
   ctx.save();
   ctx.translate(shake,shake);
-  // Keep the original illustrated scene as a reliable fallback while the
-  // optional Christmas background loads.
+  // Keep the Christmas village background unchanged and align the game
+  // objects to the road's lower vanishing point.
   if(ENV_READY && ENV_SCENE.complete && ENV_SCENE.naturalWidth>0){
     var bgScale=Math.max(W/ENV_SCENE.naturalWidth,H/ENV_SCENE.naturalHeight);
     var bgW=ENV_SCENE.naturalWidth*bgScale;
@@ -752,8 +754,10 @@ function render(dt,tm){
   }
   if(G){
     var items=G.obs.filter(function(o){return !o.done;}).slice().sort(function(a,b){return a.z-b.z;});
-    items.forEach(function(o){drawObj(o,tm);});
+    // Correct depth order: distant items behind the runner, near items in front.
+    items.forEach(function(o){if(o.z<PZ)drawObj(o,tm);});
     if(state==='play'||state==='pause')drawPlayer(tm);
+    items.forEach(function(o){if(o.z>=PZ)drawObj(o,tm);});
   }
   fog();
   if(G&&G.boost>0&&state==='play')drawSpeed(tm);
