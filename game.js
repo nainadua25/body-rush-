@@ -21,7 +21,10 @@ ELF.onerror = function() {
 
 ELF.src = 'elf.webp';
 
-var W=480,H=640,HOR=360,BOT=640,PZ=0.88,PS=PZ*PZ;
+var W=480,H=640,HOR=395,BOT=640,PZ=0.88,PS=PZ*PZ;
+// Road geometry measured from bg_village.webp (480x640 game units):
+// the cobbled road converges on (200,334) and is visible from y=395 (the bridge arch) down.
+var ROAD_VX=200,ROAD_VY=334,ROAD_LANE=.6;
 var ELF_CW = 384, ELF_CH = 576, ELF_FOOT = 20;
 // PREMIUM CHRISTMAS BACKGROUND
 var ENV_SCENE = new Image();
@@ -37,7 +40,7 @@ ENV_SCENE.onerror = function() {
   console.error('Premium background failed to load');
 };
 
-ENV_SCENE.src = 'hf_20261221_063917_e7c3165faaf526a55969f4dfe7b107d9fd21445ebae19d09629498cec3e1e0b2_b46c5692-3728-4155-9e68-7b6b0b17b406.png';
+ENV_SCENE.src = 'bg_village.webp'; // compressed copy of the hf_20261221_063917_… village PNG
 
 var $=function(id){return document.getElementById(id)};
 var cv=$('cv'),ctx=cv.getContext('2d');ctx.setTransform(2,0,0,2,0,0);
@@ -112,7 +115,10 @@ function buzz(ms){try{if(navigator.vibrate)navigator.vibrate(ms)}catch(e){}}
 /* ---------- world helpers ---------- */
 function sOf(z){return z*z}
 function yAt(s){return HOR+(BOT-HOR)*s}
-function xAt(l,s){return W/2+(l-1)*(W*0.25)*s}
+function roadC(y){return ROAD_VX+(y-ROAD_VY)*.082}      // road centre line at screen height y
+function roadHW(y){return Math.max(8,(y-ROAD_VY)*.83)}   // road half-width at screen height y
+function xAt(l,s){var y=yAt(s);return roadC(y)+(l-1)*roadHW(y)*ROAD_LANE}
+function uAt(s){return roadHW(yAt(s))*.6}              // size unit, scales with the painted road
 var snow=[];for(var i=0;i<110;i++)snow.push({x:Math.random()*W,y:Math.random()*H,r:.8+Math.random()*2.4,v:18+Math.random()*55,d:Math.random()*6});
 function propKind(){var r=Math.random();return r<.48?'tree':r<.76?'lamp':'house'}
 var props=[];for(var t=0;t<18;t++)props.push({z:(t%9)/9,side:t<9?-1:1,k:Math.random(),kind:propKind()});
@@ -144,7 +150,7 @@ function act(a){
 function bigPop(text,color){G.pops.push({text:text,color:color,t:0,x:W/2,y:HOR+90,size:32,big:true})}
 function smallPop(text,color){var p=ppos();G.pops.push({text:text,color:color,t:0,x:p.x,y:p.y-30,size:18,big:false})}
 function flash(c,a){if(reduce)return;G.flashC=c;G.flash=Math.max(G.flash,a)}
-function ppos(){var s=PS,u=s*170,jy=G.jt>=0?Math.sin(Math.PI*G.jt/.72)*.9:0;return {x:xAt(G.laneVis,s),y:yAt(s)-u*.5-jy*u*.9}}
+function ppos(){var s=PS,u=uAt(s)*1.05,jy=G.jt>=0?Math.sin(Math.PI*G.jt/.72)*.9:0;return {x:xAt(G.laneVis,s),y:yAt(s)-u*.5-jy*u*.9}}
 function burst(x,y,cols,n,spd,grav){
   if(!G)return;n=reduce?Math.ceil(n/3):n;
   for(var i=0;i<n;i++){var a=Math.random()*Math.PI*2,v=(.35+Math.random()*.65)*(spd||120);
@@ -190,8 +196,8 @@ function update(dt){
     var n=Math.max(1,Math.ceil(g.count-.2));if(n!==g.lastN){g.lastN=n;beep(523,.12,'triangle',.05)}
     if(mode==='cam'&&cam.ok&&cam.cur&&g.count<2.4)g.baseAcc.push(cam.cur);
     if(g.count<=0){
-      if(g.baseAcc.length){var c=g.baseAcc.length,b={y:0,dx:0,sw:0};
-        g.baseAcc.forEach(function(q){b.y+=q.y;b.dx+=q.dx;b.sw+=q.sw});b.y/=c;b.dx/=c;b.sw/=c;g.base=b}
+      if(g.baseAcc.length){var c=g.baseAcc.length,b={y:0,nx:0,sw:0};
+        g.baseAcc.forEach(function(q){b.y+=q.y;b.nx+=q.nx;b.sw+=q.sw});b.y/=c;b.nx/=c;b.sw/=c;g.base=b}
       g.phase='run';beep(1046,.25,'triangle',.06);bigPop('GO!','#7dffb0');
     }
     return;
@@ -200,7 +206,7 @@ function update(dt){
   var mult=g.boost>0?1.55:1;
   g.speed=Math.min(.85,.42+(60-g.t)*.0075);
   var sp=g.speed*mult;
-  runPhase+=dt*(10+(sp-.42)*14);
+  runPhase+=dt*(6+sp*12); // legs speed up with the run (about 11 fps at start, 16 at top speed, faster on boost)
   g.t-=dt;g.off+=sp*dt;g.dist+=sp*dt*40;g.score+=dt*6*(g.boost>0?2:1);
   g.boost=Math.max(0,g.boost-dt);g.inv=Math.max(0,g.inv-dt);g.shake=Math.max(0,g.shake-dt);g.duck=Math.max(0,g.duck-dt);
   g.magnet=Math.max(0,g.magnet-dt);g.flash=Math.max(0,g.flash-dt*1.8);
@@ -208,7 +214,7 @@ function update(dt){
   g.laneVis+=(g.lane-g.laneVis)*Math.min(1,dt*14);
   if(mode==='cam')camControl(dt);
   g.spawn-=sp*dt;
-  if(g.spawn<=0){spawnRow();g.spawn=.34+Math.random()*.2}
+  if(g.spawn<=0){spawnRow();g.spawn=(.34+Math.random()*.2)*(1+(sp-.42)*.5)*(mode==='cam'?1.15:1)}
   var jy=g.jt>=0?Math.sin(Math.PI*g.jt/.72)*.9:0;
   for(var i=g.obs.length-1;i>=0;i--){
     var o=g.obs[i];o.z+=sp*dt;
@@ -262,23 +268,30 @@ function resumeGame(){if(state!=='pause')return;state='play';$('pause').hidden=t
 function toMenu(){state='menu';G=null;conf.length=0;musicStop();$('over').hidden=true;$('pause').hidden=true;$('menu').hidden=false;renderBoard($('boardMenu'))}
 
 /* ---------- camera ---------- */
-var cam={ok:false,busy:false,stream:null,lm:null,cur:null,pts:null,last:0,lastDetect:0,jumpActive:false,vid:$('vid')};
+var cam={ok:false,busy:false,stream:null,lm:null,cur:null,pts:null,last:0,lastDetect:0,vid:$('vid')};
 function camControl(dt){
   var g=G,c=cam.cur;if(!c||!g.base)return;
   var b=g.base,sw=Math.max(.05,b.sw);
-  var dx=(c.dx-b.dx)/sw;
-  // Hysteresis stops tiny tracking changes from flicking between lanes.
-  var l=g.lane;
-  if(l===1){if(dx<-.34)l=0;else if(dx>.34)l=2;}
-  else if(l===0&&dx>-.18)l=1;
-  else if(l===2&&dx<.18)l=1;
-  if(l!==g.lane)g.lane=l;
-  var rel=(c.y-b.y)/sw;
-  // Trigger one jump per upward movement, not repeatedly while held high.
-  if(rel<-.30&&!cam.jumpActive&&g.jt<0)act('jump');
-  cam.jumpActive=rel<-.12;
-  if(rel>.38)g.duck=Math.max(g.duck,.2);
-  if(c.hands){g.handsHold+=dt;if(g.handsHold>.35)act('boost')}else g.handsHold=0;
+  var C=g.camst||(g.camst={lane:g.lane,hold:0,jumpArmed:true,duck:false,boostArmed:true});
+  // Lanes: head position left/right of where you stood at calibration, in shoulder widths.
+  // Leaning or stepping both count. Hysteresis stops flicker at the edges.
+  var dx=-(c.nx-b.nx)/sw;cam.dx=dx;
+  var want=C.lane;
+  if(C.lane===1){if(dx<-.35)want=0;else if(dx>.35)want=2}
+  else if(C.lane===0){if(dx>.35)want=2;else if(dx>-.18)want=1}
+  else{if(dx<-.35)want=0;else if(dx<.18)want=1}
+  if(want!==C.lane){C.hold+=dt;if(C.hold>=.08){C.lane=want;C.hold=0}}else C.hold=0;
+  if(g.lane!==C.lane){g.lane=C.lane;beep(520,.06,'square',.025)}
+  // Jump: shoulders rise; must come back down before the next jump can trigger.
+  var rel=(c.y-b.y)/sw;cam.rel=rel;
+  if(C.jumpArmed&&rel<-.28&&g.jt<0){act('jump');C.jumpArmed=false}
+  else if(!C.jumpArmed&&rel>-.1&&g.jt<0)C.jumpArmed=true;
+  // Duck: hold a crouch (on below .38, off above .22).
+  if(rel>.38)C.duck=true;else if(rel<.22)C.duck=false;
+  if(C.duck)g.duck=Math.max(g.duck,.15);
+  // Boost: both hands above the head for a moment; lower them to re-arm.
+  if(c.hands){g.handsHold+=dt;if(g.handsHold>.3&&C.boostArmed&&g.ready){act('boost');C.boostArmed=false}}
+  else{g.handsHold=0;C.boostArmed=true}
 }
 function camStep(){
   if(!cam.ok||!cam.lm)return;
@@ -289,11 +302,13 @@ function camStep(){
     try{
       var r=cam.lm.detectForVideo(v,stamp);
       var p=r&&r.landmarks&&r.landmarks[0];
+      if(p&&p[11].visibility!==undefined&&(p[11].visibility<.4||p[12].visibility<.4))p=null;
       if(p){
-        var sw=Math.abs(p[11].x-p[12].x),my=(p[11].y+p[12].y)/2,mx=(p[11].x+p[12].x)/2;
+        var sw=Math.abs(p[11].x-p[12].x),my=(p[11].y+p[12].y)/2;
         var hands=(p[15].y<p[0].y&&p[16].y<p[0].y)?1:0;
-        var nowv={y:my,dx:-(p[0].x-mx),sw:sw,hands:hands};
-        cam.cur=cam.cur?{y:cam.cur.y+(nowv.y-cam.cur.y)*.5,dx:cam.cur.dx+(nowv.dx-cam.cur.dx)*.5,sw:cam.cur.sw+(nowv.sw-cam.cur.sw)*.3,hands:hands}:nowv;
+        var nowv={y:my,nx:p[0].x,sw:sw,hands:hands};
+        var a=.6; // light smoothing: steady but responsive
+        cam.cur=cam.cur?{y:cam.cur.y+(nowv.y-cam.cur.y)*a,nx:cam.cur.nx+(nowv.nx-cam.cur.nx)*a,sw:cam.cur.sw+(nowv.sw-cam.cur.sw)*.2,hands:hands}:nowv;
         cam.pts=p;if(G)G.hands=hands;
       }else{cam.cur=null;cam.pts=null;if(G)G.hands=0}
     }catch(e){}
@@ -362,7 +377,7 @@ function drawPreview(){
   }else{c.fillStyle='rgba(6,10,36,.7)';c.fillRect(0,h-26,w,26);c.fillStyle='#ff9aa8';c.font='800 13px '+UI;c.textAlign='center';c.fillText('No body seen. Step back into view.',w/2,h-8)}
 }
 function stopCamera(){
-  cam.ok=false;cam.lm=null;cam.cur=null;cam.pts=null;cam.jumpActive=false;cam.last=0;cam.lastDetect=0;
+  cam.ok=false;cam.lm=null;cam.cur=null;cam.pts=null;
   var pv=$('pv');if(pv){pv.hidden=true;$('camSteps').hidden=false;$('allowCam').hidden=false}
   if(cam.stream){cam.stream.getTracks().forEach(function(t){t.stop()});cam.stream=null}
 }
@@ -417,6 +432,32 @@ function drawSleigh(tm){
   ctx.beginPath();ctx.moveTo(18,-3);ctx.lineTo(30,-1);ctx.stroke();
   ctx.restore();
 }
+// The painted road surface flows toward the player: two copies of the road area are
+// zoomed out of the vanishing point and cross-faded, giving endless forward motion
+// while the sky and houses stay still. Drawn at half resolution for speed.
+var roadLayer=null,roadLayerCtx=null,roadMask=null,roadPhase=0;
+function makeRoadMask(){
+  var c=document.createElement('canvas');c.width=W;c.height=H;var m=c.getContext('2d');
+  var top=HOR-6,g=m.createLinearGradient(0,top,0,top+70);
+  g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,1)');
+  m.fillStyle=g;try{m.filter='blur(10px)'}catch(e){}
+  m.beginPath();m.moveTo(roadC(top)-roadHW(top)*1.7,top);m.lineTo(roadC(top)+roadHW(top)*1.7,top);
+  m.lineTo(W+40,H+20);m.lineTo(-40,H+20);m.closePath();m.fill();
+  return c;
+}
+function drawRoadMotion(){
+  if(!roadLayer){roadLayer=document.createElement('canvas');roadLayer.width=W;roadLayer.height=H;
+    roadLayerCtx=roadLayer.getContext('2d');roadMask=makeRoadMask()}
+  var L=roadLayerCtx;L.globalCompositeOperation='source-over';L.clearRect(0,0,W,H);
+  for(var k=0;k<2;k++){
+    var p=(roadPhase+k*.5)%1,sc=1+p*.24;
+    L.globalAlpha=Math.sin(Math.PI*p);
+    L.drawImage(ENV_SCENE,ROAD_VX-ROAD_VX*sc,ROAD_VY-ROAD_VY*sc,W*sc,H*sc);
+  }
+  L.globalAlpha=1;L.globalCompositeOperation='destination-in';L.drawImage(roadMask,0,0);
+  L.globalCompositeOperation='source-over';
+  ctx.drawImage(roadLayer,0,0,W,H);
+}
 function drawRoadFlow(off){
   // Moving snow-bright road markers: they grow toward the player and
   // travel from the village vanishing point toward the bottom of the screen.
@@ -439,7 +480,7 @@ function drawRoadFlow(off){
   for(var k=0;k<22;k++){
     var p=(k/22+off*1.8)%1;
     var yy=HOR+Math.pow(p,1.65)*(H-HOR);
-    var xx=W/2+Math.sin(k*19.17)*(.12*W*p);
+    var xx=roadC(yy)+Math.sin(k*19.17)*roadHW(yy)*.55;
     var len=2+p*12;
     ctx.strokeStyle='rgba(255,255,255,'+(0.10+p*.22)+')';
     ctx.lineWidth=.6+p*1.1;
@@ -554,7 +595,7 @@ function itemGlobe(u,tm){
 }
 function drawObj(o,tm){
   var s=sOf(Math.max(0,o.z));if(s<=.002)return;
-  var x=xAt(o.laneF,s),y=yAt(s),u=s*145;
+  var x=xAt(o.laneF,s),y=yAt(s),u=uAt(s)*.9;
   ctx.save();ctx.translate(x,y);
   if(o.type==='snowman'){
     ctx.fillStyle='rgba(20,40,90,.28)';ctx.beginPath();ctx.ellipse(0,0,u*.36,u*.08,0,0,7);ctx.fill();
@@ -601,7 +642,7 @@ function drawObj(o,tm){
 
 /* ---------- player ---------- */
 function drawPlayer(tm){
-  var g=G,s=PS,y=yAt(s),x=xAt(g.laneVis,s),u=s*170;
+  var g=G,s=PS,y=yAt(s),x=xAt(g.laneVis,s),u=uAt(s)*1.05;
   var jy=g.jt>=0?Math.sin(Math.PI*g.jt/.72)*.9:0,ducking=g.duck>0&&jy<.05;
   var blink=g.inv>0&&g.boost<=0&&Math.floor(tm*16)%2;
   ctx.fillStyle='rgba(10,25,70,.35)';ctx.beginPath();ctx.ellipse(x,y,u*.3*(1-jy*.3),u*.07,0,0,7);ctx.fill();
@@ -615,20 +656,20 @@ function drawPlayer(tm){
   ctx.save();ctx.scale(1,sq);
     // PREMIUM 8-FRAME ELF ANIMATION
    if (elfReady && ELF.complete && ELF.naturalWidth > 0) {
-     var frame = g.jt >= 0 ? 3 :
-       (state === 'play' && g.phase === 'run' && !reduce ? Math.floor(runPhase) % 8 : 0);
+     var frame = reduce ? 0 : Math.floor(runPhase) % 8;
+     if (g.jt >= 0) frame = frame < 4 ? 3 : 7; // airborne pose while jumping
 
      var col = frame % 4;
      var row = Math.floor(frame / 4);
 
      // Keep the sprite inside its lane and anchor its feet to the road.
-     var elfW=u*.72, elfH=u*1.08;
-     var elfTop=-elfH*(1-ELF_FOOT/ELF_CH);
+     var elfH=u*1.36, elfW=elfH*ELF_CW/ELF_CH;
+     var footPad=elfH*ELF_FOOT/ELF_CH; // each cell has 20px of space under the boots
      ctx.drawImage(
        ELF,
        col * ELF_CW, row * ELF_CH,
        ELF_CW, ELF_CH,
-       -elfW/2, elfTop,
+       -elfW/2, -elfH+footPad,
        elfW, elfH
      );
 
@@ -769,12 +810,31 @@ function drawHud(tm){
 }
 function drawCamPip(){
   if(mode!=='cam'||!cam.ok)return;
-  var w=96,h=72,x=W-w-10,y=68;
+  var w=120,h=90,x=W-w-10,y=68,g=G;
   ctx.save();rr(x,y,w,h,10);ctx.clip();
-  ctx.translate(x+w,y);ctx.scale(-1,1);
+  ctx.save();ctx.translate(x+w,y);ctx.scale(-1,1);
   try{ctx.drawImage(cam.vid,0,0,w,h)}catch(e){}
-  ctx.restore();ctx.strokeStyle='#ffc83d';ctx.lineWidth=2;rr(x,y,w,h,10);ctx.stroke();
-  if(!cam.cur){txt('No body seen',x+w/2,y+h+14,11,'#ff7a8a',UI,'center',800)}
+  ctx.restore();
+  ctx.fillStyle='rgba(6,10,36,.25)';ctx.fillRect(x,y,w,h);
+  var mx=function(v){return x+(1-v)*w},my=function(v){return y+v*h};
+  if(g&&g.base){var b=g.base,sw=b.sw;
+    // lane zones: centre band, and the lean lines for left/right
+    ctx.fillStyle='rgba(127,227,255,.12)';ctx.fillRect(mx(b.nx+.35*sw),y,(.7*sw)*w,h);
+    ctx.strokeStyle='rgba(127,227,255,.7)';ctx.lineWidth=1;ctx.setLineDash([3,3]);
+    [b.nx-.35*sw,b.nx+.35*sw].forEach(function(v){ctx.beginPath();ctx.moveTo(mx(v),y);ctx.lineTo(mx(v),y+h);ctx.stroke()});
+    // jump and duck lines for the shoulders
+    ctx.strokeStyle='rgba(125,255,176,.8)';ctx.beginPath();ctx.moveTo(x,my(b.y-.28*sw));ctx.lineTo(x+w,my(b.y-.28*sw));ctx.stroke();
+    ctx.strokeStyle='rgba(255,154,168,.8)';ctx.beginPath();ctx.moveTo(x,my(b.y+.38*sw));ctx.lineTo(x+w,my(b.y+.38*sw));ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  if(cam.pts){var p=cam.pts;ctx.strokeStyle='#7dffb0';ctx.lineWidth=2;ctx.lineCap='round';
+    [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[0,11],[0,12]].forEach(function(bn){var a=p[bn[0]],d=p[bn[1]];if(!a||!d)return;ctx.beginPath();ctx.moveTo(mx(a.x),my(a.y));ctx.lineTo(mx(d.x),my(d.y));ctx.stroke()});
+    ctx.fillStyle='#ffc83d';ctx.beginPath();ctx.arc(mx(p[0].x),my(p[0].y),3.5,0,7);ctx.fill();ctx.lineCap='butt'}
+  ctx.restore();
+  ctx.strokeStyle='#ffc83d';ctx.lineWidth=2;rr(x,y,w,h,10);ctx.stroke();
+  var lbl=!cam.cur?'No body seen':['LEFT','CENTRE','RIGHT'][g?g.lane:1]+(g&&g.jt>=0?' · JUMP':g&&g.duck>0?' · DUCK':'');
+  ctx.fillStyle='rgba(6,10,36,.75)';rr(x,y+h+4,w,16,8);ctx.fill();
+  txt(lbl,x+w/2,y+h+16,10,cam.cur?'#7dffb0':'#ff7a8a',UI,'center',900);
 }
 function render(dt,tm){
   var shake=(G&&G.shake>0&&!reduce)?(Math.random()-.5)*8:0;
@@ -783,44 +843,22 @@ function render(dt,tm){
   // Keep the Christmas village background unchanged and align the game
   // objects to the road's lower vanishing point.
   if(ENV_READY && ENV_SCENE.complete && ENV_SCENE.naturalWidth>0){
-    var bgScale=Math.max(W/ENV_SCENE.naturalWidth,H/ENV_SCENE.naturalHeight);
-    // Gentle forward camera push toward the road's vanishing point.
-    // The sky and village remain recognisable while the whole scene gains depth.
-    var travel=G&&state==='play'?Math.min(1,G.dist/2400):0;
-    var cameraScale=1+travel*.055;
-    var bgW=ENV_SCENE.naturalWidth*bgScale*cameraScale;
-    var bgH=ENV_SCENE.naturalHeight*bgScale*cameraScale;
-    var horizonX=W*.5,horizonY=HOR;
-    ctx.drawImage(ENV_SCENE,horizonX-bgW*.5,horizonY-bgH*(horizonY/H),bgW,bgH);
-    if(G&&state==='play'&&G.phase==='run')drawRoadFlow(G.off);
+    ctx.drawImage(ENV_SCENE,0,0,W,H);
+    var running=G&&state==='play'&&G.phase==='run';
+    if(running&&!reduce)roadPhase=(roadPhase+dt*G.speed*(G.boost>0?1.55:1)*.75)%1;
+    if(!reduce)drawRoadMotion();
+    if(running)drawRoadFlow(G.off);
   }else{
     drawSky(tm);
     drawGround(G?G.off:tm*.1);
   }
-  // Scroll roadside scenery over the supplied Christmas background so the
-  // world continues moving instead of leaving the player on a static image.
-  var running=G&&state==='play'&&G.phase==='run';
-  var pv=(running?G.speed*(G.boost>0?1.55:1):.08)*dt*.5;
-  props.forEach(function(p){
-    p.z+=pv;
-    if(p.z>=1){p.z-=1;p.kind=propKind();p.k=Math.random();}
-  });
-  var sceneItems=[];
-  props.forEach(function(p){sceneItems.push({z:p.z,prop:p});});
-  if(G)G.obs.forEach(function(o){
-    if(o.z>0&&!o.done)sceneItems.push({z:o.z,o:o});
-  });
-  if(G&&(state==='play'||state==='pause'))sceneItems.push({z:PZ,player:true});
-  sceneItems.sort(function(a,b){return a.z-b.z;});
-  sceneItems.forEach(function(it){
-    if(it.prop){
-      var p=it.prop,s=sOf(p.z);
-      if(p.kind==='tree')drawTree(xAt(p.side<0?-1.7-p.k*.6:3.7+p.k*.6,s),yAt(s),s*(150+p.k*70),tm,p.k);
-      else if(p.kind==='lamp')drawLamp(xAt(p.side<0?-1.05:3.05,s),yAt(s),s*170,tm);
-      else drawHouse(xAt(p.side<0?-2.5-p.k*.4:4.5+p.k*.4,s),yAt(s),s*200,tm,p.k);
-    }else if(it.o)drawObj(it.o,tm);
-    else if(it.player)drawPlayer(tm);
-  });
+  if(G){
+    var items=G.obs.filter(function(o){return !o.done;}).slice().sort(function(a,b){return a.z-b.z;});
+    // Correct depth order: distant items behind the runner, near items in front.
+    items.forEach(function(o){if(o.z<PZ)drawObj(o,tm);});
+    if(state==='play'||state==='pause')drawPlayer(tm);
+    items.forEach(function(o){if(o.z>=PZ)drawObj(o,tm);});
+  }
   fog();
   if(G&&G.boost>0&&state==='play')drawSpeed(tm);
   drawParts(dt);
@@ -842,6 +880,7 @@ function render(dt,tm){
       ctx.fillStyle='rgba(6,10,36,.7)';ctx.fillRect(0,0,W,H);
       txt('Raise both hands',W/2,H/2-30,40,'#ffc83d',FONT);
       txt(cam.cur?'Hold for one second to start':'Step back so your upper body is in view',W/2,H/2+4,15,'#e6f6ff',UI,'center',700);
+      ['Lean or step LEFT / RIGHT: change lane','Back to the middle: centre lane','Jump: jump  ·  Crouch: duck','Both hands up: boost'].forEach(function(t,i){txt(t,W/2,H/2+130+i*20,13,'#cfe3ff',UI,'center',800)});
       ctx.strokeStyle='rgba(255,255,255,.2)';ctx.lineWidth=8;ctx.beginPath();ctx.arc(W/2,H/2+70,34,0,7);ctx.stroke();
       ctx.strokeStyle='#ffc83d';ctx.lineCap='round';ctx.beginPath();
       ctx.arc(W/2,H/2+70,34,-Math.PI/2,-Math.PI/2+Math.PI*2*G.calib);ctx.stroke();ctx.lineCap='butt';
@@ -945,5 +984,5 @@ $('toMenu').addEventListener('click',toMenu);
 syncToggles();
 renderBoard($('boardMenu'));
 requestAnimationFrame(loop);
-window.__br={get G(){return G},act:act,startRound:startRound,endRound:function(){if(G)endRound()}};
+window.__br={get G(){return G},cam:cam,act:act,startRound:startRound,endRound:function(){if(G)endRound()}};
 })();
