@@ -16,7 +16,7 @@ body{margin:0;color:var(--ice);font-family:var(--body);
     radial-gradient(600px 420px at 0% 110%,rgba(224,40,63,.14),transparent 60%),
     var(--night);
   padding-block:12px;padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px))}
-.wrap{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.wrap{max-width:min(560px,calc(76vh * 3 / 4 + 6px));margin:0 auto;display:flex;flex-direction:column;gap:12px}
 
 /* top bar */
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px}
@@ -37,7 +37,7 @@ body{margin:0;color:var(--ice);font-family:var(--body);
 /* stage */
 .frame{padding:3px;border-radius:20px;background:linear-gradient(135deg,#ffe9a8,#e39a12 30%,#7a4a06 55%,#ffd45a 80%,#fff2c4);
   box-shadow:0 24px 60px rgba(0,0,0,.6),0 0 50px rgba(255,200,61,.18)}
-.stage{position:relative;width:min(100%,calc(76vh * 3 / 4));aspect-ratio:3/4;margin:0 auto;border-radius:17px;overflow:hidden;background:var(--night);touch-action:none}
+.stage{position:relative;width:100%;aspect-ratio:3/4;margin:0 auto;border-radius:17px;overflow:hidden;background:var(--night);touch-action:none}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #fx{pointer-events:none;z-index:5}
 video{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
